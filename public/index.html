@@ -1,0 +1,174 @@
+<!doctype html>
+<html lang="en">
+  <head>
+    <meta charset="utf-8">
+    <meta name="viewport" content="width=device-width, initial-scale=1">
+    <meta name="theme-color" content="#0b1020">
+    <meta
+      name="description"
+      content="A live overview of server health and infrastructure service status."
+    >
+    <title>Infrastructure Status</title>
+    <link rel="preconnect" href="https://fonts.googleapis.com">
+    <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
+    <link
+      href="https://fonts.googleapis.com/css2?family=DM+Mono:wght@400;500&family=DM+Sans:wght@400;500;600;700&display=swap"
+      rel="stylesheet"
+    >
+    <link rel="stylesheet" href="/styles.css">
+    <script src="/app.js" defer></script>
+  </head>
+  <body>
+    <div class="page-shell">
+      <header class="topbar">
+        <a class="brand" href="/" aria-label="InfraWatch home">
+          <span class="brand-mark" aria-hidden="true">
+            <svg viewBox="0 0 24 24" fill="none">
+              <path d="M4 17.5 9.5 12l3.5 3.5L20 8.5" />
+              <path d="M15.5 8.5H20V13" />
+            </svg>
+          </span>
+          <span>Infra<span class="brand-accent">Watch</span></span>
+        </a>
+        <div class="topbar-meta">
+          <span class="environment-tag"><span></span> LIVE ENVIRONMENT</span>
+          <span class="topbar-divider" aria-hidden="true"></span>
+          <span id="header-time" class="header-time">--:--:-- UTC</span>
+        </div>
+      </header>
+
+      <main>
+        <section class="intro">
+          <div>
+            <p class="eyebrow">OVERVIEW <span>/</span> SYSTEM HEALTH</p>
+            <h1>Infrastructure status</h1>
+            <p class="intro-copy">A real-time view of your server and connected services.</p>
+          </div>
+          <div class="updated-label">
+            <span class="pulse-dot" aria-hidden="true"></span>
+            <span id="refresh-status" role="status" aria-live="polite">Connecting to server…</span>
+          </div>
+        </section>
+
+        <section class="summary-grid" aria-label="Server summary">
+          <article class="summary-card">
+            <div class="card-heading">
+              <span class="card-label">SERVER STATUS</span>
+              <span class="icon-box icon-green" aria-hidden="true">
+                <svg viewBox="0 0 24 24" fill="none">
+                  <path d="m5 12 4 4L19 6" />
+                </svg>
+              </span>
+            </div>
+            <div class="status-value"><span class="status-dot"></span><span id="server-status">Checking</span></div>
+            <p class="card-footnote" id="server-footnote">Waiting for server response</p>
+          </article>
+
+          <article class="summary-card">
+            <div class="card-heading">
+              <span class="card-label">HOSTNAME</span>
+              <span class="icon-box icon-blue" aria-hidden="true">
+                <svg viewBox="0 0 24 24" fill="none">
+                  <rect x="4" y="4" width="16" height="6" rx="1.5" />
+                  <rect x="4" y="14" width="16" height="6" rx="1.5" />
+                  <path d="M8 7h.01M8 17h.01" />
+                </svg>
+              </span>
+            </div>
+            <div class="metric-value mono" id="hostname">—</div>
+            <p class="card-footnote">This machine</p>
+          </article>
+
+          <article class="summary-card">
+            <div class="card-heading">
+              <span class="card-label">SYSTEM UPTIME</span>
+              <span class="icon-box icon-violet" aria-hidden="true">
+                <svg viewBox="0 0 24 24" fill="none">
+                  <circle cx="12" cy="12" r="8.5" />
+                  <path d="M12 7v5l3 2" />
+                </svg>
+              </span>
+            </div>
+            <div class="metric-value" id="uptime">—</div>
+            <p class="card-footnote">Since last system boot</p>
+          </article>
+
+          <article class="summary-card">
+            <div class="card-heading">
+              <span class="card-label">RUNTIME</span>
+              <span class="icon-box icon-orange" aria-hidden="true">
+                <svg viewBox="0 0 24 24" fill="none">
+                  <path d="m8 5-6 7 6 7M16 5l6 7-6 7M14 3l-4 18" />
+                </svg>
+              </span>
+            </div>
+            <div class="metric-value mono" id="node-version">—</div>
+            <p class="card-footnote" id="platform">Node.js · platform unavailable</p>
+          </article>
+        </section>
+
+        <section class="services-section" aria-labelledby="services-heading">
+          <div class="section-heading">
+            <div>
+              <p class="eyebrow">CONNECTED COMPONENTS</p>
+              <h2 id="services-heading">Services</h2>
+            </div>
+            <span class="service-count"><span class="count-dot"></span> 4 services</span>
+          </div>
+
+          <div class="service-list">
+            <article class="service-card">
+              <span class="service-icon web-icon" aria-hidden="true">
+                <svg viewBox="0 0 24 24" fill="none">
+                  <circle cx="12" cy="12" r="9" />
+                  <path d="M3 12h18M12 3a14 14 0 0 1 0 18M12 3a14 14 0 0 0 0 18" />
+                </svg>
+              </span>
+              <span class="service-info"><strong>Web Server</strong><span>HTTP · Port 80</span></span>
+              <span class="service-state"><span class="service-dot"></span> Operational</span>
+              <span class="service-latency">—</span>
+            </article>
+            <article class="service-card">
+              <span class="service-icon mysql-icon" aria-hidden="true">
+                <svg viewBox="0 0 24 24" fill="none">
+                  <ellipse cx="12" cy="5.5" rx="8" ry="3" />
+                  <path d="M4 5.5v13c0 1.66 3.58 3 8 3s8-1.34 8-3v-13M4 12c0 1.66 3.58 3 8 3s8-1.34 8-3" />
+                </svg>
+              </span>
+              <span class="service-info"><strong>MySQL</strong><span>Database · Port 3306</span></span>
+              <span class="service-state"><span class="service-dot"></span> Operational</span>
+              <span class="service-latency">—</span>
+            </article>
+            <article class="service-card">
+              <span class="service-icon postgres-icon" aria-hidden="true">
+                <svg viewBox="0 0 24 24" fill="none">
+                  <path d="M12 21c-3 0-5.5-2-5.5-5v-2.5c-1.5-1-2.5-3-2.5-5.5 0-3.5 2-6 5-6 1.1 0 2.1.4 3 1.1A5 5 0 0 1 15 2c3 0 5 2.5 5 6 0 2.5-1 4.5-2.5 5.5V16c0 3-2.5 5-5.5 5Z" />
+                  <path d="M8 9h.01M16 9h.01M9 14c1.7 1 4.3 1 6 0" />
+                </svg>
+              </span>
+              <span class="service-info"><strong>PostgreSQL</strong><span>Database · Port 5432</span></span>
+              <span class="service-state"><span class="service-dot"></span> Operational</span>
+              <span class="service-latency">—</span>
+            </article>
+            <article class="service-card">
+              <span class="service-icon mongo-icon" aria-hidden="true">
+                <svg viewBox="0 0 24 24" fill="none">
+                  <path d="M12 22c-.5-2.5-.5-4-.5-6.5 0-3-1-4-1-7.5 0-2 1-4 1.5-6 1 2.5 3 4.5 3 8.5 0 4-2 6-3 7.5M11.5 13c-1.5-2-2.5-3-4-3.5.5 3.5 2 5 4 5.5M12.5 16c1.5-2 2.5-3 4-3.5-.5 3.5-2 5-4 5.5" />
+                </svg>
+              </span>
+              <span class="service-info"><strong>MongoDB</strong><span>Database · Port 27017</span></span>
+              <span class="service-state"><span class="service-dot"></span> Operational</span>
+              <span class="service-latency">—</span>
+            </article>
+          </div>
+          <p class="service-disclaimer">Service statuses are placeholders and are not based on live health checks.</p>
+        </section>
+
+        <footer class="page-footer">
+          <span>INFRAWATCH <span class="footer-divider">·</span> SYSTEM MONITOR</span>
+          <span>Last server update <time id="last-updated">—</time></span>
+        </footer>
+      </main>
+    </div>
+  </body>
+</html>
