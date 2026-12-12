@@ -1,4 +1,21 @@
 services:
+  app:
+    image: nazher92/oci-devops-portfolio:latest
+    container_name: infrawatch-app
+    restart: unless-stopped
+    env_file:
+      - .env
+    environment:
+      - MYSQL_HOST=mysql
+      - POSTGRES_HOST=postgres
+      - MONGODB_URI=mongodb://${MONGO_INITDB_ROOT_USERNAME}:${MONGO_INITDB_ROOT_PASSWORD}@mongo:27017/infrawatch_db?authSource=admin
+    ports:
+      - "127.0.0.1:3000:3000"
+    depends_on:
+      - mysql
+      - postgres
+      - mongo
+
   mysql:
     image: mysql:8.4
     container_name: infrawatch-mysql
