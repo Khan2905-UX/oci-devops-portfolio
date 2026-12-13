@@ -1,0 +1,3 @@
+oci_profile  = "DEFAULT"
+region       = "ap-singapore-1"
+tenancy_ocid = "ocid1.tenancy.oc1..replace_with_your_tenancy_ocid"
