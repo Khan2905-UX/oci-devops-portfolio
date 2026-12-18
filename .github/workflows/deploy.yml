@@ -3,6 +3,10 @@ name: Deploy InfraWatch
 on:
   push:
     branches: [ main ]
+    paths-ignore:
+      - 'terraform/**'
+      - '**.md'
+      - '.gitignore'
 
 jobs:
   build-and-deploy:
