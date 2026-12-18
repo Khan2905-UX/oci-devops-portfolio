@@ -7,9 +7,19 @@ on:
       - 'terraform/**'
       - '**.md'
       - '.gitignore'
+  workflow_dispatch:
+    inputs:
+      environment:
+        description: 'Target environment'
+        required: true
+        default: 'dev'
+        type: choice
+        options:
+          - dev
+          - prod
 
 jobs:
-  build-and-deploy:
+  build:
     runs-on: ubuntu-latest
     steps:
       - name: Checkout repository
@@ -30,29 +40,80 @@ jobs:
             ${{ secrets.DOCKERHUB_USERNAME }}/oci-devops-portfolio:latest
             ${{ secrets.DOCKERHUB_USERNAME }}/oci-devops-portfolio:${{ github.sha }}
 
+  deploy:
+    needs: build
+    runs-on: ubuntu-latest
+    environment: ${{ github.event_name == 'workflow_dispatch' && inputs.environment || 'dev' }}
+    steps:
       - name: Deploy containers on OCI via SSH
         uses: appleboy/ssh-action@v1
+        env:
+          DEPLOY_ENV: ${{ github.event_name == 'workflow_dispatch' && inputs.environment || 'dev' }}
+          REPO_URL: https://github.com/${{ github.repository }}.git
+          MYSQL_PASSWORD: ${{ secrets.MYSQL_PASSWORD }}
+          MYSQL_ROOT_PASSWORD: ${{ secrets.MYSQL_ROOT_PASSWORD }}
+          POSTGRES_PASSWORD: ${{ secrets.POSTGRES_PASSWORD }}
+          MONGO_INITDB_ROOT_PASSWORD: ${{ secrets.MONGO_INITDB_ROOT_PASSWORD }}
         with:
           host: ${{ secrets.SERVER_HOST }}
           username: ${{ secrets.SERVER_USER }}
           key: ${{ secrets.SERVER_SSH_KEY }}
+          envs: DEPLOY_ENV,REPO_URL,MYSQL_PASSWORD,MYSQL_ROOT_PASSWORD,POSTGRES_PASSWORD,MONGO_INITDB_ROOT_PASSWORD
           script: |
-            set -e
-            cd /home/ubuntu/applications/oci-devops-portfolio
+            set -euo pipefail
+
+            APP_DIR="/home/ubuntu/applications/oci-devops-portfolio"
+            mkdir -p /home/ubuntu/applications
+
+            if [ ! -d "$APP_DIR/.git" ]; then
+              git clone "$REPO_URL" "$APP_DIR"
+            fi
+
+            cd "$APP_DIR"
+            git fetch origin
+            git checkout main
             git pull origin main
-            docker compose pull app
+
+            if [ -n "${MYSQL_PASSWORD:-}" ]; then
+              printf '%s\n' \
+                "PORT=3000" \
+                "NODE_ENV=${DEPLOY_ENV}" \
+                "MYSQL_HOST=127.0.0.1" \
+                "MYSQL_PORT=3306" \
+                "MYSQL_DATABASE=infrawatch_db" \
+                "MYSQL_USER=app_user" \
+                "MYSQL_PASSWORD=${MYSQL_PASSWORD}" \
+                "MYSQL_ROOT_PASSWORD=${MYSQL_ROOT_PASSWORD}" \
+                "POSTGRES_HOST=127.0.0.1" \
+                "POSTGRES_PORT=5432" \
+                "POSTGRES_DB=infrawatch_db" \
+                "POSTGRES_USER=app_user" \
+                "POSTGRES_PASSWORD=${POSTGRES_PASSWORD}" \
+                "MONGO_INITDB_ROOT_USERNAME=app_user" \
+                "MONGO_INITDB_ROOT_PASSWORD=${MONGO_INITDB_ROOT_PASSWORD}" \
+                "MONGODB_URI=mongodb://app_user:${MONGO_INITDB_ROOT_PASSWORD}@127.0.0.1:27017/infrawatch_db?authSource=admin" \
+                > .env
+              chmod 600 .env
+            elif [ ! -f .env ]; then
+              echo "ERROR: .env is missing and no DB secrets were provided for ${DEPLOY_ENV}"
+              exit 1
+            fi
+
+            docker compose pull
             docker compose up -d --remove-orphans
             docker image prune -f
 
-            for i in 1 2 3 4 5; do
+            for i in $(seq 1 20); do
               if curl -fsS http://127.0.0.1/health; then
                 echo ""
+                echo "Deployment to ${DEPLOY_ENV} succeeded!"
                 exit 0
               fi
-              echo "Waiting for /health ($i/5)..."
+              echo "Waiting for /health ($i/20)..."
               sleep 3
             done
 
             echo "Health check failed!"
-            docker compose logs --tail 30 app
+            docker compose ps
+            docker compose logs --tail 40 app
             exit 1
