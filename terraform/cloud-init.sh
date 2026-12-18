@@ -38,7 +38,7 @@ NGINX
 
 rm -f /etc/nginx/sites-enabled/default
 ln -sf /etc/nginx/sites-available/infrawatch /etc/nginx/sites-enabled/infrawatch
-nginx -t && systemctl enable --now nginx
+nginx -t && systemctl enable nginx && systemctl restart nginx
 
 # Allow HTTP, HTTPS, and app traffic through OCI Ubuntu's default iptables rules
 for port in 80 443 3000; do
