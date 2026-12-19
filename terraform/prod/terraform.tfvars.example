@@ -1,0 +1,7 @@
+oci_profile  = "DEFAULT"
+region       = "ap-singapore-1"
+tenancy_ocid = "ocid1.tenancy.oc1..replace_with_your_tenancy_ocid"
+
+# Cloudflare DNS (keep real values only in git-ignored terraform.tfvars)
+cloudflare_zone_id   = "your-cloudflare-zone-id"
+cloudflare_api_token = "your-scoped-cloudflare-api-token"
