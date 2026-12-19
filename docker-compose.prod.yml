@@ -1,0 +1,9 @@
+services:
+  app:
+    image: nazher92/oci-devops-portfolio:latest
+    container_name: infrawatch-app
+    restart: unless-stopped
+    env_file:
+      - .env
+    ports:
+      - "0.0.0.0:3000:3000"
