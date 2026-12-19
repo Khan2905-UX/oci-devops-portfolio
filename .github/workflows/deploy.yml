@@ -134,10 +134,13 @@ jobs:
             exit 1
 
       - name: Verify Public Load Balancer Health (Prod)
-        if: ${{ secrets.LB_PUBLIC_IP != '' }}
         env:
           LB_PUBLIC_IP: ${{ secrets.LB_PUBLIC_IP }}
         run: |
+          if [ -z "${LB_PUBLIC_IP:-}" ]; then
+            echo "No LB_PUBLIC_IP set for this environment; skipping LB check."
+            exit 0
+          fi
           for i in $(seq 1 12); do
             if curl -fsS "http://${LB_PUBLIC_IP}/health"; then
               echo ""
