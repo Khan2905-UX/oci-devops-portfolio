@@ -43,6 +43,13 @@ resource "oci_core_instance" "bastion" {
   metadata = {
     ssh_authorized_keys = trimspace(file(pathexpand(var.ssh_public_key_path)))
   }
+
+  lifecycle {
+    ignore_changes = [
+      source_details,
+      metadata,
+    ]
+  }
 }
 
 # --- Application Server (Private App Subnet - NO Public IP) ---
@@ -76,6 +83,13 @@ resource "oci_core_instance" "app_server" {
     ssh_authorized_keys = trimspace(file(pathexpand(var.ssh_public_key_path)))
     user_data           = filebase64("${path.module}/cloud-init-app.sh")
   }
+
+  lifecycle {
+    ignore_changes = [
+      source_details,
+      metadata,
+    ]
+  }
 }
 
 # --- Data Server (Private Data Subnet - NO Public IP) ---
@@ -108,5 +122,12 @@ resource "oci_core_instance" "data_server" {
   metadata = {
     ssh_authorized_keys = trimspace(file(pathexpand(var.ssh_public_key_path)))
     user_data           = filebase64("${path.module}/cloud-init-data.sh")
+  }
+
+  lifecycle {
+    ignore_changes = [
+      source_details,
+      metadata,
+    ]
   }
 }
