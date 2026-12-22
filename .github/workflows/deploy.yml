@@ -12,9 +12,10 @@ on:
       environment:
         description: 'Target environment'
         required: true
-        default: 'prod'
+        default: 'build-only'
         type: choice
         options:
+          - build-only
           - dev
           - prod
 
@@ -42,7 +43,7 @@ jobs:
 
   deploy:
     needs: build
-    if: github.event_name == 'workflow_dispatch' || vars.AUTO_DEPLOY_ENV != ''
+    if: (github.event_name == 'workflow_dispatch' && inputs.environment != 'build-only') || vars.AUTO_DEPLOY_ENV == 'dev' || vars.AUTO_DEPLOY_ENV == 'prod'
     runs-on: ubuntu-latest
     environment: ${{ github.event_name == 'workflow_dispatch' && inputs.environment || vars.AUTO_DEPLOY_ENV }}
     steps:
