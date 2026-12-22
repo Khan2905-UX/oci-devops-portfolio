@@ -98,6 +98,7 @@ All subnets use a zero-ingress Security List; traffic is explicitly permitted on
 | `GET /` | Live InfraWatch status dashboard UI |
 | `GET /health` | Live connectivity check against MySQL, PostgreSQL, and MongoDB (used by OCI LB & CI/CD) |
 | `GET /api/system` | Hostname, OS platform, uptime, Node.js version, and timestamp |
+| `GET /api/profile` | Secured JSON DevOps profile (requires `x-api-key` header; returns `401`/`403` on missing/invalid keys) |
 
 Verified production response through the OCI Flexible Load Balancer:
 
