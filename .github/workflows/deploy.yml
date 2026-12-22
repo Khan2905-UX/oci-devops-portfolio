@@ -52,6 +52,7 @@ jobs:
           DEPLOY_ENV: ${{ github.event_name == 'workflow_dispatch' && inputs.environment || vars.AUTO_DEPLOY_ENV }}
           REPO_URL: https://github.com/${{ github.repository }}.git
           DATA_HOST: ${{ secrets.DATA_HOST }}
+          API_KEY: ${{ secrets.API_KEY }}
           MYSQL_PASSWORD: ${{ secrets.MYSQL_PASSWORD }}
           MYSQL_ROOT_PASSWORD: ${{ secrets.MYSQL_ROOT_PASSWORD }}
           POSTGRES_PASSWORD: ${{ secrets.POSTGRES_PASSWORD }}
@@ -63,7 +64,7 @@ jobs:
           proxy_host: ${{ secrets.BASTION_HOST }}
           proxy_username: ${{ secrets.SERVER_USER }}
           proxy_key: ${{ secrets.SERVER_SSH_KEY }}
-          envs: DEPLOY_ENV,REPO_URL,DATA_HOST,MYSQL_PASSWORD,MYSQL_ROOT_PASSWORD,POSTGRES_PASSWORD,MONGO_INITDB_ROOT_PASSWORD
+          envs: DEPLOY_ENV,REPO_URL,DATA_HOST,API_KEY,MYSQL_PASSWORD,MYSQL_ROOT_PASSWORD,POSTGRES_PASSWORD,MONGO_INITDB_ROOT_PASSWORD
           script: |
             set -euo pipefail
 
@@ -85,6 +86,7 @@ jobs:
               printf '%s\n' \
                 "PORT=3000" \
                 "NODE_ENV=${DEPLOY_ENV}" \
+                "API_KEY=${API_KEY:-}" \
                 "MYSQL_HOST=${DB_HOST}" \
                 "MYSQL_PORT=3306" \
                 "MYSQL_DATABASE=infrawatch_db" \
@@ -101,54 +103,92 @@ jobs:
                 "MONGODB_URI=mongodb://app_user:${MONGO_INITDB_ROOT_PASSWORD}@${DB_HOST}:27017/infrawatch_db?authSource=admin" \
                 > .env
               chmod 600 .env
-            elif [ ! -f .env ]; then
+            elif [ -f .env ]; then
+              if [ -n "${API_KEY:-}" ]; then
+                grep -vE '^(API_KEY|NODE_ENV)=' .env > .env.tmp || true
+                printf 'NODE_ENV=%s\nAPI_KEY=%s\n' "${DEPLOY_ENV}" "${API_KEY}" >> .env.tmp
+                mv .env.tmp .env
+                chmod 600 .env
+              fi
+            else
               echo "ERROR: .env is missing and no DB secrets were provided for ${DEPLOY_ENV}"
               exit 1
             fi
 
             if [ "${DEPLOY_ENV}" = "prod" ] && [ -n "${DATA_HOST:-}" ]; then
               COMPOSE_FILE="docker-compose.prod.yml"
-              HEALTH_URL="http://127.0.0.1:3000/health"
+              BASE_URL="http://127.0.0.1:3000"
             else
               COMPOSE_FILE="docker-compose.yml"
-              HEALTH_URL="http://127.0.0.1/health"
+              BASE_URL="http://127.0.0.1"
             fi
 
             docker compose -f "$COMPOSE_FILE" pull
             docker compose -f "$COMPOSE_FILE" up -d --remove-orphans
             docker image prune -f
 
+            HEALTH_OK=0
             for i in $(seq 1 20); do
-              if curl -fsS --connect-timeout 5 --max-time 10 "$HEALTH_URL"; then
+              if curl -fsS --connect-timeout 5 --max-time 10 "${BASE_URL}/health"; then
                 echo ""
-                echo "Deployment to ${DEPLOY_ENV} succeeded!"
-                exit 0
+                echo "Health check passed for ${DEPLOY_ENV}!"
+                HEALTH_OK=1
+                break
               fi
               echo "Waiting for /health ($i/20)..."
               sleep 3
             done
 
-            echo "Health check failed!"
-            docker compose -f "$COMPOSE_FILE" ps
-            docker compose -f "$COMPOSE_FILE" logs --tail 40 app
-            exit 1
+            if [ "$HEALTH_OK" -ne 1 ]; then
+              echo "Health check failed!"
+              docker compose -f "$COMPOSE_FILE" ps
+              docker compose -f "$COMPOSE_FILE" logs --tail 40 app
+              exit 1
+            fi
+
+            if [ -n "${API_KEY:-}" ]; then
+              NO_KEY_CODE=$(curl -s -o /dev/null -w "%{http_code}" --connect-timeout 5 --max-time 10 "${BASE_URL}/api/profile")
+              BAD_KEY_CODE=$(curl -s -o /dev/null -w "%{http_code}" --connect-timeout 5 --max-time 10 -H "x-api-key: invalid-key" "${BASE_URL}/api/profile")
+              OK_KEY_CODE=$(curl -s -o /dev/null -w "%{http_code}" --connect-timeout 5 --max-time 10 -H "x-api-key: ${API_KEY}" "${BASE_URL}/api/profile")
+              echo "Profile API auth check -> missing:${NO_KEY_CODE} invalid:${BAD_KEY_CODE} valid:${OK_KEY_CODE}"
+              if [ "$NO_KEY_CODE" != "401" ] || [ "$BAD_KEY_CODE" != "403" ] || [ "$OK_KEY_CODE" != "200" ]; then
+                echo "Profile API auth verification failed!"
+                exit 1
+              fi
+            fi
+
+            echo "Deployment to ${DEPLOY_ENV} succeeded!"
 
       - name: Verify Public Load Balancer Health (Prod)
         env:
           LB_PUBLIC_IP: ${{ secrets.LB_PUBLIC_IP }}
+          API_KEY: ${{ secrets.API_KEY }}
         run: |
           if [ -z "${LB_PUBLIC_IP:-}" ]; then
             echo "No LB_PUBLIC_IP set for this environment; skipping LB check."
             exit 0
           fi
+          LB_OK=0
           for i in $(seq 1 12); do
             if curl -fsS --connect-timeout 5 --max-time 10 "http://${LB_PUBLIC_IP}/health"; then
               echo ""
               echo "Load Balancer health check passed!"
-              exit 0
+              LB_OK=1
+              break
             fi
             echo "Waiting for OCI Load Balancer backend health ($i/12)..."
             sleep 5
           done
-          echo "Load Balancer health check failed!"
-          exit 1
+          if [ "$LB_OK" -ne 1 ]; then
+            echo "Load Balancer health check failed!"
+            exit 1
+          fi
+          if [ -n "${API_KEY:-}" ]; then
+            LB_NO_KEY=$(curl -s -o /dev/null -w "%{http_code}" --connect-timeout 5 --max-time 10 "http://${LB_PUBLIC_IP}/api/profile")
+            LB_OK_KEY=$(curl -s -o /dev/null -w "%{http_code}" --connect-timeout 5 --max-time 10 -H "x-api-key: ${API_KEY}" "http://${LB_PUBLIC_IP}/api/profile")
+            echo "LB Profile API check -> missing:${LB_NO_KEY} valid:${LB_OK_KEY}"
+            if [ "$LB_NO_KEY" != "401" ] || [ "$LB_OK_KEY" != "200" ]; then
+              echo "Load Balancer Profile API verification failed!"
+              exit 1
+            fi
+          fi
